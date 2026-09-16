@@ -703,12 +703,28 @@ ${analyticsSnippet}
       class="tour-frame"
       src="${cdnUrl}"
       title="${metaTitle}"
-      allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking; camera; microphone"
+      allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking; camera; microphone; web-share; clipboard-write"
       sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
     ></iframe>
   </div>
   <script>
     (function() {
+      // Listen for share requests posted up from scripts running inside the
+      // nested tour player (like main_v9.js), where navigator.share() is
+      // unreliable due to cross-origin/nested-iframe restrictions. This
+      // top-level page has no such restriction, so it performs the real share.
+      window.addEventListener('message', function(event) {
+        if (!event.data || event.data.type !== '360eye-share-request') return;
+        var shareData = event.data.shareData || {};
+        if (navigator.share) {
+          navigator.share(shareData).catch(function(err) { console.log(err); });
+        } else if (navigator.clipboard) {
+          var fallbackText = (shareData.text || '') + ' ' + (shareData.url || window.location.href);
+          navigator.clipboard.writeText(fallbackText).then(function() {
+            alert('Link copied!');
+          });
+        }
+      });
       const tokenParam = ${JSON.stringify(TOUR_ACCESS_QUERY_PARAM)};
       const currentUrl = new URL(window.location.href);
       if (currentUrl.searchParams.has(tokenParam)) {
