@@ -78,7 +78,7 @@ dotenv.config({ path: "./.env" });
 const app = express();
 app.use(galleryRedirect); // admin URL Redirection rules for /gallery/...
 app.use(cors({
-  origin: ["https://stageadminpanel.360eye.in", "https://stagewebsite.360eye.in", "https://s.360eye.in", "http://localhost:3000", "http://localhost:5173"],
+  origin: ["https://stageadminpanel.360eye.in", "https://sa.360eye.in", "https://stagewebsite.360eye.in", "https://s.360eye.in", "http://localhost:3000", "http://localhost:5173"],
   credentials: true,
 }));
 app.use(cookieParser());
