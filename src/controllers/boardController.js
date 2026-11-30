@@ -9,6 +9,8 @@ import multer from "multer";
 import mongoose from "mongoose";
 import { OAuth2Client } from "google-auth-library";
 import { BoardItem, BoardAccess } from "../models/boardModels.js";
+import Product from "../models/productModel.js";
+import { decryptTourPassword } from "../utils/tourPasswordCrypto.js";
 
 // Link Board - Google sign-in only (no passwords). Only emails on the Board Access list (admin panel) get in.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -56,6 +58,17 @@ export const boardAuth = async (req, res, next) => {
   } catch (e) { return bad(res, "Sign-in check failed", 500); }
 };
 export const boardMe = (req, res) => ok(res, { user: { email: req.boardUser.email, name: req.boardUser.name, picture: req.boardUser.picture } });
+
+// ---------- tour passwords: only for people signed in on the website (Board Access list) ----------
+export const tourPasswords = async (_req, res) => {
+  try {
+    const rows = await Product.find({ tourPasswordEnabled: true }).select("+tourPasswordEnc _id").lean();
+    const passwords = {};
+    for (const r of rows) { const pw = r.tourPasswordEnc ? decryptTourPassword(r.tourPasswordEnc) : null; passwords[String(r._id)] = pw || ""; } // "" = protected, but no readable copy (set it again in admin)
+    res.set("Cache-Control", "no-store");
+    return ok(res, { passwords });
+  } catch (e) { console.error("[BOARD] tour passwords:", e.message); return bad(res, "Could not load passwords", 500); }
+};
 
 // ---------- link preview (title + thumbnail), with private-address protection on every hop ----------
 const privateIp = (ip) => {

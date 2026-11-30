@@ -1,5 +1,5 @@
 import express from "express";
-import { boardConfig, boardLogin, boardAuth, boardMe, listItems, listFolders } from "../../controllers/boardController.js";
+import { boardConfig, boardLogin, boardAuth, boardMe, listItems, listFolders, tourPasswords } from "../../controllers/boardController.js";
 
 // Team Board on the website (/board): Google sign-in only, then READ ONLY.
 // Adding / editing happens in the admin panel (/admin/board, Super Admin).
@@ -10,4 +10,5 @@ router.use(boardAuth);
 router.get("/me", boardMe);
 router.get("/items", listItems);
 router.get("/folders", listFolders);
+router.get("/tour-passwords", tourPasswords); // signed-in team only
 export default router;
