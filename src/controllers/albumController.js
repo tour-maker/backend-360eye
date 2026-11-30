@@ -143,7 +143,7 @@ const upload = multer({
 // Get all albums with pagination
 const getAllAlbums = async (req, res) => {
   try {
-    const { search, page = 1, limit = 10 } = req.query;
+    const { search, page = 1, limit = 1000 } = req.query; // was 10: albums after the 10th never showed
     const query = {};
 
     // Add search functionality

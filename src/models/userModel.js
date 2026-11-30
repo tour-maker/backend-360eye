@@ -17,9 +17,14 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["admin"],
-      default: "admin",
+      enum: ["admin", "staff"],
+      default: "staff",
     },
+    name: { type: String, trim: true, default: "" },
+    jobTitle: { type: String, trim: true, default: "" },
+    permissions: { type: [String], default: [] },
+    isActive: { type: Boolean, default: true },
+    lastLoginAt: { type: Date, default: null },
     createdAt: {
       type: Date,
       default: Date.now,

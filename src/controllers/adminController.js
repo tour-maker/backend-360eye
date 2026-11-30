@@ -15,7 +15,7 @@ const signToken = (user) => {
   );
 };
 
-const createSendToken = (user, statusCode, res) => {
+export const createSendToken = (user, statusCode, res) => {
   const token = signToken(user);
 
   const cookieOptions = {
@@ -70,6 +70,13 @@ export const signup = async (req, res) => {
 
 export const login = async (req, res) => {
   try {
+    if (process.env.PASSWORD_LOGIN_ENABLED === "false") {
+      return res.status(403).json({
+        status: "error",
+        message: "Password login is disabled. Please sign in with Google.",
+      });
+    }
+
     const { email, password } = req.body;
 
     // Check if email and password exist
@@ -98,6 +105,15 @@ export const login = async (req, res) => {
     //     message: "Only administrators can access this panel",
     //   });
     // }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        status: "error",
+        message: "Your account has been disabled. Please contact the administrator.",
+      });
+    }
+
+    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
 
     createSendToken(user, 200, res);
   } catch (error) {
@@ -166,4 +182,21 @@ export const updatePassword = async (req, res) => {
       message: error.message,
     });
   }
+};
+// Returns the logged-in user's profile + allowed pages (used by the admin panel UI)
+export const me = (req, res) => {
+  const u = req.user;
+  res.status(200).json({
+    success: true,
+    user: {
+      id: u._id,
+      email: u.email,
+      name: u.name || "",
+      jobTitle: u.jobTitle || "",
+      role: u.role,
+      permissions: u.permissions || [],
+      isActive: u.isActive !== false,
+      lastLoginAt: u.lastLoginAt || null,
+    },
+  });
 };

@@ -34,6 +34,13 @@ const protect = async (req, res, next) => {
       });
     }
 
+    if (currentUser.isActive === false) {
+      return res.status(403).json({
+        status: "error",
+        message: "Your account has been disabled",
+      });
+    }
+
     // Grant access to protected route
     req.user = currentUser;
     next();

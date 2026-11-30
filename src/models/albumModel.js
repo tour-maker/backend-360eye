@@ -32,6 +32,15 @@ const AlbumSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    head: {
+      type: String, // "still" | "video" | "showcase" | "" (= by album type)
+      default: "",
+    },
+    parentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Album",
+      default: null, // null = primary album; otherwise the primary album it sits under
+    },
   },
   { timestamps: true, collection: "album" }
 );

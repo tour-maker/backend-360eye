@@ -16,8 +16,36 @@ import AlbumRoute from "../src/routes/adminPanelRoutes/albumRoutes.js";
 import ThreeSixtyProductRoute from "../src/routes/adminPanelRoutes/product360Routes.js";
 import SEORoute from "../src/routes/adminPanelRoutes/seoRoutes.js";
 import EmailSettingRoute from "./routes/adminPanelRoutes/emailSettingRoutes.js";
+import LegacyFilterConfigRoute from "./routes/adminPanelRoutes/legacyFilterConfigRoutes.js";
+import AutomationRoute from "./routes/adminPanelRoutes/automationRoutes.js";
+import NotificationRecipientRoute from "./routes/adminPanelRoutes/notificationRecipientRoutes.js";
+import UserManagementRoute from "./routes/adminPanelRoutes/userManagementRoutes.js";
+import { rbacGuard } from "./middlewares/rbac.js";
+import { recordTourView } from "./services/tourViewTracker.js";
+import AnalyticsRoute from "./routes/adminPanelRoutes/analyticsRoutes.js";
+import ShortLinkRoute from "./routes/adminPanelRoutes/shortLinkRoutes.js";
+import ShortLinkPublicRoute from "./routes/publicRoutes/shortLinkPublicRoutes.js";
+import CustomLinkRoute from "./routes/adminPanelRoutes/customLinkRoutes.js";
+import CustomLinkPublicRoute from "./routes/publicRoutes/customLinkPublicRoutes.js";
+import { galleryRedirect, numberRedirect } from "./middlewares/pageRedirect.js";
 import CategoryRoute from "../src/routes/adminPanelRoutes/categoryRoutes.js";
 import SliderRoute from "../src/routes/adminPanelRoutes/sliderRoutes.js";
+import PublicSliderRoute from "../src/routes/publicRoutes/publicSliderRoutes.js";
+import FilterRoute from "../src/routes/adminPanelRoutes/filterRoutes.js";
+import CareerRoute from "../src/routes/adminPanelRoutes/careerRoutes.js";
+import PartnerRoute from "../src/routes/adminPanelRoutes/partnerRoutes.js";
+import PublicPartnerRoute from "../src/routes/publicRoutes/publicPartnerRoutes.js";
+import SiteSettingRoute from "./routes/adminPanelRoutes/siteSettingRoutes.js";
+import PublicSiteSettingRoute from "./routes/publicRoutes/publicSiteSettingRoutes.js";
+import BoardRoute from "./routes/publicRoutes/boardRoutes.js";
+import BoardAccessRoute from "./routes/adminPanelRoutes/boardAccessRoutes.js";
+import BoardAdminRoute from "./routes/adminPanelRoutes/boardAdminRoutes.js";
+import AlbumImagesRoute from "./routes/adminPanelRoutes/albumImagesRoutes.js";
+import TourMapRoute from "./routes/adminPanelRoutes/tourMapRoutes.js";
+import PublicTourMapRoute from "./routes/publicRoutes/publicTourMapRoutes.js";
+import StreetViewRoute from "./routes/adminPanelRoutes/streetViewRoutes.js";
+import PublicStreetViewRoute from "./routes/publicRoutes/publicStreetViewRoutes.js";
+import PublicSeoRoute from "./routes/publicRoutes/publicSeoRoutes.js";
 import PageRedirectRoute from "../src/routes/adminPanelRoutes/redirectURLRoutes.js";
 import authRoutes from "./routes/adminPanelRoutes/authRoutes.js";
 import PropertyTypeRoute from "./routes/adminPanelRoutes/propertyTypeRoutes.js";
@@ -31,6 +59,9 @@ import EnquiryRoute from "./routes/adminPanelRoutes/enquiryRoutes.js";
 import { handleRedirect } from "./controllers/redirectURLController.js"; // Import the redirect handler
 import uploadRoutes from './routes/adminPanelRoutes/uploadRoutes.js';
 import AllowedDomainRoute from "./routes/adminPanelRoutes/allowedDomainRoutes.js";
+import BlogRoute from "./routes/adminPanelRoutes/blogRoutes.js";
+import ClientAccessRoute from "./routes/adminPanelRoutes/clientAccessRoutes.js";
+import ClientAccessPublicRoute from "./routes/websiteRoutes/clientAccessPublicRoutes.js";
 import {
   verifyTourAccessToken,
   TOUR_ACCESS_COOKIE_NAME,
@@ -45,6 +76,12 @@ import {
 dotenv.config({ path: "./.env" });
 
 const app = express();
+app.use(galleryRedirect); // admin URL Redirection rules for /gallery/...
+app.use(cors({
+  origin: ["https://stageadminpanel.360eye.in", "https://stagewebsite.360eye.in", "https://s.360eye.in", "http://localhost:3000", "http://localhost:5173"],
+  credentials: true,
+}));
+app.use(cookieParser());
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,7 +177,7 @@ const applySecurityHeaders = (req, res, config) => {
   res.header("Access-Control-Allow-Methods", ALLOWED_METHODS);
   res.header("Access-Control-Allow-Credentials", "true");
   res.setHeader("Content-Security-Policy", config.frameAncestorsDirective);
-  res.setHeader("X-Frame-Options", config.xFrameOptionsValue);
+  if (config.xFrameOptionsValue) res.setHeader("X-Frame-Options", config.xFrameOptionsValue);
 };
 
 const securityConfigMiddleware = (req, res, next) => {
@@ -183,6 +220,7 @@ const isAllowedOrigin = (req, config = resolveSecurityConfig(req)) => {
 };
 
 app.use(securityConfigMiddleware);
+app.use("/admin", rbacGuard);
 
 // Add diagnostic endpoint to check current security configuration
 app.get('/api/security-config', (req, res) => {
@@ -288,14 +326,31 @@ const serveCDNFile = async (req, res, cdnPath) => {
     ? `${baseUrl}${basePath}?${sanitizedQueryString}`
     : `${baseUrl}${basePath}`;
 
-  const cdnUrl = sanitizedQueryString
-    ? `${CDN_BASE_URL}/${cdnPath}?${sanitizedQueryString}`
-    : `${CDN_BASE_URL}/${cdnPath}`;
+  let externalCdnUrl = `${CDN_BASE_URL}/${cdnPath}`;
+  const stagingCdnUrl = `https://dl8mwi3fl0yp4.cloudfront.net/${cdnPath}`;
+  const productionCdnUrl = `https://d2t6r6l6h3adka.cloudfront.net/${cdnPath}`;
 
-  const securityConfig = resolveSecurityConfig(req);
-  console.log(`[GALLERY ROUTE] Calling serveCDNFile with: ${cdnPath}`);
-  console.log(`[SECURITY CONFIG] frameAncestorsDirective: ${securityConfig?.frameAncestorsDirective}`);
-  applySecurityHeaders(req, res, securityConfig);
+  let resolvedCandidate = null;
+  for (const preCandidate of [stagingCdnUrl, productionCdnUrl]) {
+    try {
+      const preCheck = await axios.get(preCandidate, {
+        responseType: 'text', validateStatus: (s) => s < 500, timeout: 5000,
+      });
+      const preBody = String(preCheck.data || '');
+      const preIsStub = preBody.includes('http-equiv="refresh"') || preBody.length < 1000;
+      if (preCheck.status === 200 && !preIsStub) {
+        resolvedCandidate = preCandidate;
+        break;
+      }
+    } catch (e) {}
+  }
+  if (resolvedCandidate) {
+    externalCdnUrl = resolvedCandidate;
+  }
+  const cdnUrl = sanitizedQueryString
+    ? `${baseUrl}/${cdnPath}?${sanitizedQueryString}`
+    : `${baseUrl}/${cdnPath}`;
+
 
   let metaTitle = '360EYE – 360° Virtual Tour';
   let metaDescription = '';
@@ -311,6 +366,7 @@ const serveCDNFile = async (req, res, cdnPath) => {
   };
 
   let matchedTour = null;
+  let isHiddenTour = false;
   try {
     const Product = (await import('./models/productModel.js')).default;
     const Product360 = (await import('./models/product360Model.js')).default;
@@ -329,12 +385,36 @@ const serveCDNFile = async (req, res, cdnPath) => {
         productStatus: 'Yes'
       });
     }
+
+    // Hidden tours (productStatus 'No') must still be found so their password
+    // gate runs. They keep the generic link preview (no title/image leak).
+    if (!matchedTour) {
+      matchedTour = await Product.findOne({
+        tourURL: { $regex: searchPath, $options: 'i' },
+        categoryType: 'Virtual Tour',
+        productStatus: 'No'
+      });
+      if (!matchedTour) {
+        matchedTour = await Product360.findOne({
+          virtualTourLink: { $regex: searchPath, $options: 'i' },
+          productStatus: 'No'
+        });
+      }
+      if (matchedTour) isHiddenTour = true;
+    }
   } catch (dbError) {
     console.error('Error fetching tour metadata:', dbError.message);
   }
+  const matchedTourId = matchedTour ? (matchedTour._id || matchedTour.id) : null;
+  const securityConfig = matchedTourId
+    ? await getSecurityConfigSnapshot(IS_DEVELOPMENT, matchedTourId)
+    : resolveSecurityConfig(req);
+  console.log(`[GALLERY ROUTE] Calling serveCDNFile with: ${cdnPath}`);
+  console.log(`[SECURITY CONFIG] frameAncestorsDirective: ${securityConfig?.frameAncestorsDirective}`);
+  applySecurityHeaders(req, res, securityConfig);
 
 
-  if (matchedTour) {
+  if (matchedTour && !isHiddenTour) {
     const tourTitle = matchedTour.urlName || matchedTour.tourName || matchedTour.name || '';
 
     if (tourTitle) {
@@ -470,7 +550,7 @@ ${twitterDescriptionMetaTag}  <meta name="twitter:image" content="${escapedMetaI
     }
 
     if (!isAuthorized) {
-      const tourTitle = matchedTour.tourName || matchedTour.name || '360° Virtual Tour';
+      const tourTitle = isHiddenTour ? '360° Virtual Tour' : (matchedTour.tourName || matchedTour.name || '360° Virtual Tour');
       const verifyEndpoint = `/products/${expectedTourId}/verify-password`;
       const authHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -509,10 +589,10 @@ ${analyticsSnippet}
       .overlay { padding: 28px 24px; }
       h1 { font-size: 1.6rem; }
     }
-    .tour-wrapper { position: fixed; inset: 0; background: #000; }
+    .tour-wrapper { position: fixed; inset: 0; background: #fff; }
     .tour-container { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0.4s ease; }
     .tour-container.visible { opacity: 1; visibility: visible; }
-    .tour-frame { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+    .tour-frame { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
   </style>
 </head>
 <body>
@@ -659,7 +739,7 @@ ${analyticsSnippet}
       res.status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', securityConfig.frameAncestorsDirective);
-      res.setHeader('X-Frame-Options', securityConfig.xFrameOptionsValue);
+      if (securityConfig.xFrameOptionsValue) res.setHeader("X-Frame-Options", securityConfig.xFrameOptionsValue);
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.send(authHtml);
       return;
@@ -681,7 +761,7 @@ ${analyticsSnippet}
       margin: 0;
       padding: 0;
       height: 100%;
-      background: #000;
+      background: #fff;
     }
     .tour-container {
       position: fixed;
@@ -701,30 +781,14 @@ ${analyticsSnippet}
   <div class="tour-container">
     <iframe
       class="tour-frame"
-      src="${cdnUrl}"
+      src="${externalCdnUrl}"
       title="${metaTitle}"
-      allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking; camera; microphone; web-share; clipboard-write"
+      allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking; camera; microphone"
       sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
     ></iframe>
   </div>
   <script>
     (function() {
-      // Listen for share requests posted up from scripts running inside the
-      // nested tour player (like main_v9.js), where navigator.share() is
-      // unreliable due to cross-origin/nested-iframe restrictions. This
-      // top-level page has no such restriction, so it performs the real share.
-      window.addEventListener('message', function(event) {
-        if (!event.data || event.data.type !== '360eye-share-request') return;
-        var shareData = event.data.shareData || {};
-        if (navigator.share) {
-          navigator.share(shareData).catch(function(err) { console.log(err); });
-        } else if (navigator.clipboard) {
-          var fallbackText = (shareData.text || '') + ' ' + (shareData.url || window.location.href);
-          navigator.clipboard.writeText(fallbackText).then(function() {
-            alert('Link copied!');
-          });
-        }
-      });
       const tokenParam = ${JSON.stringify(TOUR_ACCESS_QUERY_PARAM)};
       const currentUrl = new URL(window.location.href);
       if (currentUrl.searchParams.has(tokenParam)) {
@@ -746,7 +810,7 @@ ${analyticsSnippet}
       res.status(200);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', frameAncestorsDirective);
-      res.setHeader('X-Frame-Options', xFrameOptionsValue);
+      if (xFrameOptionsValue) res.setHeader("X-Frame-Options", xFrameOptionsValue);
       res.setHeader('Access-Control-Allow-Origin', '*');
 
       if (isCrawler) {
@@ -767,29 +831,21 @@ ${analyticsSnippet}
         });
       }
 
+      try { recordTourView(req, matchedTour, isHiddenTour); } catch (_e) { /* never block the tour */ }
       res.send(embeddedHtml);
       return true;
     };
 
     if (isHtmlRequest) {
       try {
-        const htmlResponse = await axios.get(cdnUrl, {
-          responseType: 'text',
-          validateStatus: (status) => status < 500,
-        });
+        const found = !!resolvedCandidate;
 
-        if (htmlResponse.status === 200) {
+        if (found) {
           sendEmbeddedHtml();
           return;
         }
 
-        if (htmlResponse.status === 404) {
-          res.status(404).send(`File not found: ${cdnPath}`);
-          return;
-        }
-
-        console.warn(`Unexpected CDN status ${htmlResponse.status} for ${cdnPath}. Serving embedded iframe.`);
-        sendEmbeddedHtml();
+        res.status(404).send(`File not found: ${cdnPath}`);
         return;
       } catch (prefetchError) {
         if (!prefetchError.response) {
@@ -811,12 +867,12 @@ ${analyticsSnippet}
       }
     }
 
-    console.log(`[CDN REQUEST] Attempting to fetch: ${cdnUrl}`);
+    console.log(`[CDN REQUEST] Attempting to fetch: ${externalCdnUrl}`);
     
-    const response = await axios.get(cdnUrl, {
+    const response = await axios.get(externalCdnUrl, {
       responseType: 'stream',
       validateStatus: (status) => status < 500,
-      timeout: 30000, // 30 second timeout
+      timeout: 8000, // reduced from 30s
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -851,7 +907,7 @@ ${analyticsSnippet}
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Content-Security-Policy', securityConfig.frameAncestorsDirective);
-    res.setHeader('X-Frame-Options', securityConfig.xFrameOptionsValue);
+    if (securityConfig.xFrameOptionsValue) res.setHeader("X-Frame-Options", securityConfig.xFrameOptionsValue);
 
     response.data.pipe(res);
     return;
@@ -914,7 +970,7 @@ app.use('/gallery/*', (req, res, next) => {
 
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Content-Security-Policy', securityConfig.frameAncestorsDirective);
-  res.setHeader('X-Frame-Options', securityConfig.xFrameOptionsValue);
+  if (securityConfig.xFrameOptionsValue) res.setHeader("X-Frame-Options", securityConfig.xFrameOptionsValue);
   res.status(403).send('Access to this resource is restricted.');
 });
 
@@ -1012,7 +1068,6 @@ if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
-app.use(cookieParser());
 
 // Routes
 app.use("/products", websiteProducts);
@@ -1020,11 +1075,37 @@ app.use("/propertyStatus", websitePropertyStatus);
 app.use("/propertyType", websitePropertyType);
 app.use("/admin/auth", authRoutes);
 app.use("/admin/products", ProductRoute);
+app.use("/admin/analytics", AnalyticsRoute);
+app.use("/admin/short-links/custom", CustomLinkRoute);
+app.use("/admin/short-links", ShortLinkRoute);
+app.use("/s", CustomLinkPublicRoute);
+app.use("/s", numberRedirect);
+app.use("/s", ShortLinkPublicRoute);
 app.use("/admin/albums", AlbumRoute);
 app.use("/admin/360-products", ThreeSixtyProductRoute);
 app.use("/admin/seo", SEORoute);
 app.use("/admin/categories", CategoryRoute);
 app.use("/admin/sliders", SliderRoute);
+app.use("/public/sliders", PublicSliderRoute);
+app.use("/admin/filters", FilterRoute);
+app.use("/admin/legacy-filters", LegacyFilterConfigRoute);
+app.use("/admin/notification-recipients", NotificationRecipientRoute);
+app.use("/admin/users", UserManagementRoute);
+app.use("/admin/automation", AutomationRoute);
+app.use("/admin/careers", CareerRoute);
+app.use("/admin/partners", PartnerRoute);
+app.use("/public/partners", PublicPartnerRoute);
+app.use("/admin/site-settings", SiteSettingRoute);
+app.use("/public/site-settings", PublicSiteSettingRoute);
+app.use("/board", BoardRoute);
+app.use("/admin/board-access", BoardAccessRoute);
+app.use("/admin/board", BoardAdminRoute);
+app.use("/admin/album-images", AlbumImagesRoute);
+app.use("/admin/tour-map", TourMapRoute);
+app.use("/public/tour-map", PublicTourMapRoute);
+app.use("/admin/street-views", StreetViewRoute);
+app.use("/public/street-views", PublicStreetViewRoute);
+app.use("/public/seo", PublicSeoRoute);
 app.use("/admin/page-redirects", PageRedirectRoute); // Make sure this line exists and is correct
 app.use("/admin/propertyTypes", PropertyTypeRoute);
 app.use("/admin/propertyStatus", PropertyStatusRoute);
@@ -1032,6 +1113,9 @@ app.use("/admin/area", AreaRoute);
 app.use("/admin", EmailSettingRoute);
 app.use("/admin/enquiries", EnquiryRoute);
 app.use("/admin/allowed-domains", AllowedDomainRoute);
+app.use("/admin/blogs", BlogRoute);
+app.use("/admin/client-access", ClientAccessRoute);
+app.use("/client-access", ClientAccessPublicRoute);
 
 // This should be last to catch any remaining admin routes
 app.use("/admin", ImageRoute);
