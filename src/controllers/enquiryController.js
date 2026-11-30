@@ -1,12 +1,12 @@
 import Enquiry from "../models/enquiryModel.js";
 import { sendEmail } from "../services/emailService.js";
+import { getNotificationRecipients } from "../services/notificationRecipientService.js";
 
 
 const FIXED_RECIPIENTS = [
   "connect@360eye.in",
   "dhaval@360eye.in",
-  "viraj@360eye.in",
-  "allsolutionway@gmail.com"
+  "viraj@360eye.in"
 ];
 
 const parseAdditionalRecipients = (value) => {
@@ -46,7 +46,7 @@ export const createEnquiry = async (req, res) => {
     await enquiry.save();
 
     const notificationRecipients = Array.from(
-      new Set([...FIXED_RECIPIENTS, ...parseAdditionalRecipients(recipients)])
+      new Set([...(await getNotificationRecipients("contact")), ...parseAdditionalRecipients(recipients)])
     );
 
     let emailError = null;

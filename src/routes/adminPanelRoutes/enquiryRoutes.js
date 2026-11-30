@@ -5,12 +5,13 @@ import {
   deleteEnquiry,
 } from "../../controllers/enquiryController.js";
 import protect from "../../middlewares/authMiddleware.js";
+import enquiryGuard from "../../middlewares/enquiryGuard.js";
 
 
 const router = express.Router();
 
 // Create a new enquiry
-router.post("/", createEnquiry);
+router.post("/", enquiryGuard, createEnquiry);
 
 // Get all enquiries (protected route)
 router.get("/", protect, getAllEnquiries);

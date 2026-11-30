@@ -17,6 +17,10 @@ const CareerRoleSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    jd: {
+      type: mongoose.Schema.Types.Mixed, // experience, location, employmentType, salary, responsibilities[], requirements[], skills[], perks[]
+      default: {},
+    },
     isOpen: {
       type: Boolean,
       default: true,

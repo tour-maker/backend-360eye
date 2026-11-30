@@ -3,6 +3,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import bcrypt from "bcryptjs";
+import { encryptTourPassword } from "../utils/tourPasswordCrypto.js";
 import {
   createTourAccessToken,
   TOUR_ACCESS_COOKIE_NAME,
@@ -346,7 +347,7 @@ const updateProduct = async (req, res) => {
         if (updateData[key] !== undefined) {
           if (key === "tourOrder") {
             product[key] = parseInt(updateData[key]); // Ensure tourOrder is a number
-          } else if (!["tourPassword", "tourPasswordEnabled", "tourPasswordHash"].includes(key)) {
+          } else if (!["tourPassword", "tourPasswordEnabled", "tourPasswordHash", "tourPasswordEnc"].includes(key)) {
             product[key] = updateData[key];
           }
         }
@@ -594,10 +595,12 @@ const updateProductPassword = async (req, res) => {
 
       const hash = await bcrypt.hash(password.trim(), PASSWORD_SALT_ROUNDS);
       product.tourPasswordHash = hash;
+      product.tourPasswordEnc = encryptTourPassword(password.trim());
       product.tourPasswordEnabled = true;
       product.tourPasswordUpdatedAt = new Date();
     } else {
       product.tourPasswordHash = null;
+      product.tourPasswordEnc = null;
       product.tourPasswordEnabled = false;
       product.tourPasswordUpdatedAt = null;
     }

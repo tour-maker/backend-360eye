@@ -69,6 +69,11 @@ const ProductSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    tourPasswordEnc: {
+      type: String,
+      default: null,
+      select: false,
+    },
     tourPasswordUpdatedAt: {
       type: Date,
       default: null,

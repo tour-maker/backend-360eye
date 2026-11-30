@@ -3,6 +3,19 @@ import ClientAccessRoute from "./routes/adminPanelRoutes/clientAccessRoutes.js";
 import ClientAccessPublicRoute from "./routes/websiteRoutes/clientAccessPublicRoutes.js";
 import CareerRoute from "./routes/adminPanelRoutes/careerRoutes.js";
 import PublicSliderRoute from "./routes/publicRoutes/publicSliderRoutes.js";
+import PartnerRoute from "./routes/adminPanelRoutes/partnerRoutes.js";
+import PublicPartnerRoute from "./routes/publicRoutes/publicPartnerRoutes.js";
+import SiteSettingRoute from "./routes/adminPanelRoutes/siteSettingRoutes.js";
+import PublicSiteSettingRoute from "./routes/publicRoutes/publicSiteSettingRoutes.js";
+import BoardRoute from "./routes/publicRoutes/boardRoutes.js";
+import BoardAccessRoute from "./routes/adminPanelRoutes/boardAccessRoutes.js";
+import BoardAdminRoute from "./routes/adminPanelRoutes/boardAdminRoutes.js";
+import AlbumImagesRoute from "./routes/adminPanelRoutes/albumImagesRoutes.js";
+import TourMapRoute from "./routes/adminPanelRoutes/tourMapRoutes.js";
+import PublicTourMapRoute from "./routes/publicRoutes/publicTourMapRoutes.js";
+import StreetViewRoute from "./routes/adminPanelRoutes/streetViewRoutes.js";
+import PublicStreetViewRoute from "./routes/publicRoutes/publicStreetViewRoutes.js";
+import PublicSeoRoute from "./routes/publicRoutes/publicSeoRoutes.js";
 import FilterRoute from "./routes/adminPanelRoutes/filterRoutes.js";
 import LegacyFilterConfigRoute from "./routes/adminPanelRoutes/legacyFilterConfigRoutes.js";
 import AutomationRoute from "./routes/adminPanelRoutes/automationRoutes.js";
@@ -23,6 +36,16 @@ import AlbumRoute from "../src/routes/adminPanelRoutes/albumRoutes.js";
 import ThreeSixtyProductRoute from "../src/routes/adminPanelRoutes/product360Routes.js";
 import SEORoute from "../src/routes/adminPanelRoutes/seoRoutes.js";
 import EmailSettingRoute from "./routes/adminPanelRoutes/emailSettingRoutes.js";
+import NotificationRecipientRoute from "./routes/adminPanelRoutes/notificationRecipientRoutes.js";
+import UserManagementRoute from "./routes/adminPanelRoutes/userManagementRoutes.js";
+import { rbacGuard } from "./middlewares/rbac.js";
+import { recordTourView } from "./services/tourViewTracker.js";
+import AnalyticsRoute from "./routes/adminPanelRoutes/analyticsRoutes.js";
+import ShortLinkRoute from "./routes/adminPanelRoutes/shortLinkRoutes.js";
+import ShortLinkPublicRoute from "./routes/publicRoutes/shortLinkPublicRoutes.js";
+import CustomLinkRoute from "./routes/adminPanelRoutes/customLinkRoutes.js";
+import CustomLinkPublicRoute from "./routes/publicRoutes/customLinkPublicRoutes.js";
+import { galleryRedirect, numberRedirect } from "./middlewares/pageRedirect.js";
 import CategoryRoute from "../src/routes/adminPanelRoutes/categoryRoutes.js";
 import SliderRoute from "../src/routes/adminPanelRoutes/sliderRoutes.js";
 import PageRedirectRoute from "../src/routes/adminPanelRoutes/redirectURLRoutes.js";
@@ -52,6 +75,7 @@ import {
 dotenv.config({ path: "./.env" });
 
 const app = express();
+app.use(galleryRedirect); // admin URL Redirection rules for /gallery/...
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -192,9 +216,12 @@ const isAllowedOrigin = (req, config = resolveSecurityConfig(req)) => {
 app.use(securityConfigMiddleware);
 app.use(express.json({ limit: "500mb" }));
 app.use(express.urlencoded({ extended: true, limit: "500mb" }));
+app.use("/admin", rbacGuard);
 app.use("/public/sliders", PublicSliderRoute);
 app.use("/admin/filters", FilterRoute);
 app.use("/admin/legacy-filters", LegacyFilterConfigRoute);
+app.use("/admin/notification-recipients", NotificationRecipientRoute);
+app.use("/admin/users", UserManagementRoute);
 app.use("/admin/automation", AutomationRoute);
 app.use("/admin/client-access", ClientAccessRoute);
 app.use("/client-access", ClientAccessPublicRoute);
@@ -785,6 +812,7 @@ ${analyticsSnippet}
         });
       }
 
+      try { recordTourView(req, matchedTour, isHiddenTour); } catch (_e) { /* never block the tour */ }
       res.send(embeddedHtml);
       return true;
     };
@@ -1036,6 +1064,12 @@ app.use("/propertyStatus", websitePropertyStatus);
 app.use("/propertyType", websitePropertyType);
 app.use("/admin/auth", authRoutes);
 app.use("/admin/products", ProductRoute);
+app.use("/admin/analytics", AnalyticsRoute);
+app.use("/admin/short-links/custom", CustomLinkRoute);
+app.use("/admin/short-links", ShortLinkRoute);
+app.use("/s", CustomLinkPublicRoute);
+app.use("/s", numberRedirect);
+app.use("/s", ShortLinkPublicRoute);
 app.use("/admin/albums", AlbumRoute);
 app.use("/admin/360-products", ThreeSixtyProductRoute);
 app.use("/admin/seo", SEORoute);
@@ -1048,6 +1082,19 @@ app.use("/admin/area", AreaRoute);
 app.use("/admin", EmailSettingRoute);
 app.use("/admin/enquiries", EnquiryRoute);
 app.use("/admin/allowed-domains", AllowedDomainRoute);
+app.use("/admin/partners", PartnerRoute);
+app.use("/public/partners", PublicPartnerRoute);
+app.use("/admin/site-settings", SiteSettingRoute);
+app.use("/public/site-settings", PublicSiteSettingRoute);
+app.use("/board", BoardRoute);
+app.use("/admin/board-access", BoardAccessRoute);
+app.use("/admin/board", BoardAdminRoute);
+app.use("/admin/album-images", AlbumImagesRoute);
+app.use("/admin/tour-map", TourMapRoute);
+app.use("/public/tour-map", PublicTourMapRoute);
+app.use("/admin/street-views", StreetViewRoute);
+app.use("/public/street-views", PublicStreetViewRoute);
+app.use("/public/seo", PublicSeoRoute);
 
 // This should be last to catch any remaining admin routes
 app.use("/admin", ImageRoute);

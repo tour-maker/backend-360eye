@@ -1,4 +1,5 @@
 import express from "express";
+import { setAlbumParent, setAlbumHead } from "../../controllers/albumCategoryController.js";
 
 import {
   getAllAlbums,
@@ -20,6 +21,8 @@ const router = express.Router();
 // Album management routes
 router.get("/", getAllAlbums);
 router.post("/", protect, createAlbum);
+router.put("/:id/parent", protect, setAlbumParent);
+router.put("/:id/head", protect, setAlbumHead);
 router.put("/:id", protect, updateAlbum);
 router.delete("/:id", protect, deleteAlbum);
 
